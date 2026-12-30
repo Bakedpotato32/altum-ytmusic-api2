@@ -7,29 +7,21 @@ const CORS_HEADERS: Record<string, string> = {
   'Content-Type': 'application/json; charset=utf-8',
 };
 
-const memCache: Record<string, ArrayBuffer> = {};
-let ytPromise: Promise<Innertube> | null = null;
-
-function getClient(): Promise<Innertube> {
-  if (!ytPromise) {
-    ytPromise = Innertube.create({
-      generate_session_locally: true,
-      cache: {
-        cache_dir: 'yt-cache',
-        get: async (key: string) => memCache[key],
-        set: async (key: string, value: ArrayBuffer) => {
-          memCache[key] = value;
-        },
-        remove: async (key: string) => {
-          delete memCache[key];
-        },
+function createClient(): Promise<Innertube> {
+  const memCache: Record<string, ArrayBuffer> = {};
+  return Innertube.create({
+    generate_session_locally: true,
+    cache: {
+      cache_dir: 'yt-cache',
+      get: async (key: string) => memCache[key],
+      set: async (key: string, value: ArrayBuffer) => {
+        memCache[key] = value;
       },
-    }).catch((err) => {
-      ytPromise = null;
-      throw err;
-    });
-  }
-  return ytPromise;
+      remove: async (key: string) => {
+        delete memCache[key];
+      },
+    },
+  });
 }
 
 function json(data: unknown, status = 200, maxAge = 0): Response {
@@ -137,7 +129,7 @@ export default {
         return json({ ok: true, service: 'altum-ytmusic-api2' });
       }
 
-      const yt = await getClient();
+      const yt = await createClient();
 
       if (path === '/api/search') {
         const q = (url.searchParams.get('q') || '').trim();
